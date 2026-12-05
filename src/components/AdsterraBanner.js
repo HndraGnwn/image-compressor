@@ -33,7 +33,7 @@ export default function AdsterraBanner({ adKey, width, height, scriptDomain }) {
 
             const script = document.createElement("script");
             script.type = "text/javascript";
-            script.src = `https://${domain}/${adKey}/invoke.js`;
+            script.src = `https://${domain}/${adKey}`;
             script.async = true;
             script.onload = () => window.setTimeout(resolve, 400);
             script.onerror = () => {
