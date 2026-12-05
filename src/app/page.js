@@ -255,13 +255,13 @@ const CompressorApp = () => {
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-2">
               <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-white">
-                <LucideImage className="w-5 h-5" />
+                <LucideImage className="w-5 h-5" aria-hidden="true" />
               </div>
               <span className="text-xl font-semibold tracking-tight">Compressor</span>
             </div>
             <div className="flex items-center gap-4">
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-bg text-success text-sm font-medium border border-success/20">
-                <Shield className="w-3.5 h-3.5" />
+                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                 Client-Side Compression • No Image Uploads
               </span>
               <button
@@ -269,7 +269,11 @@ const CompressorApp = () => {
                 className="p-2 rounded-lg hover:bg-muted/10 transition-colors"
                 aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
               >
-                {theme === "light" ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+                {theme === "light" ? (
+                  <Moon className="w-5 h-5" aria-hidden="true" />
+                ) : (
+                  <Sun className="w-5 h-5" aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
@@ -289,11 +293,11 @@ const CompressorApp = () => {
 
         {/* Ad Slot #1 - Top Leaderboard */}
         <section className="mb-12 sm:mb-16">
-          <p className="text-xs text-muted text-center mb-2 tracking-wide uppercase">Advertisement</p>
           <AdsterraBanner
             adKey="80c9698715e5fefe9ff41009bb2f09b1"
             width={728}
             height={90}
+            scriptDomain="bauval.org/22"
           />
         </section>
 
@@ -394,7 +398,7 @@ const CompressorApp = () => {
                 />
                 <div className="relative z-10">
                   <div className="mx-auto w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                    <Upload className="w-8 h-8 sm:w-10 sm:h-10 text-primary" />
+                    <Upload className="w-8 h-8 sm:w-10 sm:h-10 text-primary" aria-hidden="true" />
                   </div>
                   <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
                     Drop images here or click to browse
@@ -420,7 +424,7 @@ const CompressorApp = () => {
                       onClick={clearAll}
                       className="text-sm text-muted hover:text-foreground transition-colors flex items-center gap-1.5"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                       Clear All
                     </button>
                   </div>
@@ -428,7 +432,7 @@ const CompressorApp = () => {
                     {files.slice(0, 20).map((file, index) => (
                       <div key={index} className="relative group bg-background rounded-lg border border-border p-2">
                         <div className="aspect-square rounded-md bg-muted/30 flex items-center justify-center overflow-hidden mb-2">
-                          <LucideImage className="w-6 h-6 text-muted" />
+                          <LucideImage className="w-6 h-6 text-muted" aria-hidden="true" />
                         </div>
                         <p className="text-xs font-medium truncate" title={file.name}>{file.name}</p>
                         <p className="text-xs text-muted">{formatBytes(file.size)}</p>
@@ -440,7 +444,7 @@ const CompressorApp = () => {
                           className="absolute top-1 right-1 p-1 rounded text-muted hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
                           aria-label="Remove file"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     ))}
@@ -460,7 +464,7 @@ const CompressorApp = () => {
                     onClick={processFiles}
                     className="inline-flex items-center justify-center gap-3 px-8 py-4 bg-primary text-white font-semibold text-base rounded-[12px] hover:bg-primary-hover transition-colors focus:ring-2 focus:ring-primary/30 focus:ring-offset-2"
                   >
-                    <Loader2 className="w-5 h-5" />
+                    <Loader2 className="w-5 h-5" aria-hidden="true" />
                     Compress &amp; Convert {files.length} Image{files.length !== 1 ? "s" : ""}
                   </button>
                 </div>
@@ -470,7 +474,7 @@ const CompressorApp = () => {
               {isProcessing && (
                 <div className="mt-8 text-center">
                   <div className="inline-flex items-center gap-3 px-8 py-4 bg-primary/10 text-primary font-semibold text-base rounded-[12px]">
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                     Processing images...
                   </div>
                 </div>
@@ -486,7 +490,7 @@ const CompressorApp = () => {
               {/* Action Header */}
               <div className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <CheckCircle className="w-5 h-5 text-success" />
+                  <CheckCircle className="w-5 h-5 text-success" aria-hidden="true" />
                   <span className="font-medium text-foreground">
                     {processedFiles.length} image{processedFiles.length !== 1 ? "s" : ""} processed
                   </span>
@@ -499,7 +503,7 @@ const CompressorApp = () => {
                     onClick={clearAll}
                     className="px-4 py-2.5 text-sm font-medium text-muted hover:text-foreground hover:bg-muted/50 rounded-[12px] transition-colors flex items-center gap-2"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                     Clear All
                   </button>
                   <button
@@ -507,7 +511,7 @@ const CompressorApp = () => {
                     disabled={isProcessing}
                     className="px-6 py-2.5 text-sm font-semibold text-white bg-primary rounded-[12px] hover:bg-primary-hover transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
-                    <Archive className="w-4 h-4" />
+                    <Archive className="w-4 h-4" aria-hidden="true" />
                     Download All (.ZIP)
                   </button>
                 </div>
@@ -524,7 +528,7 @@ const CompressorApp = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                       {/* Thumbnail */}
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-muted/30 flex items-center justify-center overflow-hidden flex-shrink-0">
-                        <LucideImage className="w-8 h-8 text-muted" />
+                        <LucideImage className="w-8 h-8 text-muted" aria-hidden="true" />
                       </div>
 
                       {/* File Info */}
@@ -546,7 +550,7 @@ const CompressorApp = () => {
                         onClick={() => downloadFile(file)}
                         className="px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10 rounded-[12px] transition-colors flex items-center gap-2 whitespace-nowrap"
                       >
-                        <Download className="w-4 h-4" />
+                        <Download className="w-4 h-4" aria-hidden="true" />
                         Download
                       </button>
                     </div>
@@ -560,11 +564,11 @@ const CompressorApp = () => {
         {/* Ad Slot #2 - Post-Action Banner */}
         {processedFiles.length > 0 && (
           <section className="mb-12 sm:mb-16">
-            <p className="text-xs text-muted text-center mb-2 tracking-wide uppercase">Advertisement</p>
             <AdsterraBanner
               adKey="4f5535217423216172b3ea1f3da2ee8c"
               width={300}
               height={250}
+              scriptDomain="bauval.org/22"
             />
           </section>
         )}
@@ -592,7 +596,7 @@ const CompressorApp = () => {
             ].map((feature, index) => (
               <div key={index} className="bg-card rounded-[16px] border border-border p-6 text-center">
                 <div className="mx-auto w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                  <feature.icon className="w-6 h-6 text-primary" />
+                  <feature.icon className="w-6 h-6 text-primary" aria-hidden="true" />
                 </div>
                 <h3 className="text-lg font-semibold text-foreground mb-2">{feature.title}</h3>
                 <p className="text-muted text-sm leading-relaxed">{feature.description}</p>
@@ -634,8 +638,8 @@ const CompressorApp = () => {
               ].map((faq, index) => (
                 <details key={index} className="group">
                   <summary className="flex items-center justify-between p-6 cursor-pointer list-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-2 focus:ring-offset-card">
-                    <span className="font-medium text-foreground pr-8">{faq.question}</span>
-                    <ChevronDown className="w-5 h-5 text-muted transition-transform duration-200 flex-shrink-0 group-open:rotate-180" />
+                    <h3 className="font-medium text-foreground pr-8">{faq.question}</h3>
+                    <ChevronDown className="w-5 h-5 text-muted transition-transform duration-200 flex-shrink-0 group-open:rotate-180" aria-hidden="true" />
                   </summary>
                   <div className="px-6 pb-6 text-muted leading-relaxed animate-in fade-in-80 duration-200">
                     {faq.answer}
@@ -655,11 +659,11 @@ const CompressorApp = () => {
             <div className="flex items-center gap-6">
               <button className="hover:text-foreground transition-colors flex items-center gap-1.5">
                 Privacy Policy
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <button className="hover:text-foreground transition-colors flex items-center gap-1.5">
                 Terms of Use
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>

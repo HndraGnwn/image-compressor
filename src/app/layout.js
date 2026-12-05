@@ -12,18 +12,69 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Free Bulk Image Compressor & WebP Converter | Compressor",
-  description: "Compress and convert images instantly in your browser. 100% client-side, private, no limits. Supports PNG, JPG, WebP with batch ZIP download.",
+  metadataBase: new URL("https://bulkimage-compressor.vercel.app"),
+  title: "Free Bulk Image Compressor & WebP Converter — 100% Private",
+  description:
+    "Compress PNG, JPG, and WebP images online for free. Convert images to WebP and resize them in your browser—your images aren't uploaded to our servers.",
+  keywords: [
+    "bulk image compressor",
+    "compress images online free",
+    "webp converter",
+    "png to webp",
+    "jpg compressor",
+  ],
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
-    title: "Free Bulk Image Compressor & WebP Converter",
-    description: "Compress and convert images instantly in your browser. Zero server uploads, complete privacy.",
+    title: "Free Bulk Image Compressor & WebP Converter — 100% Private",
+    description:
+      "Compress PNG, JPG, and WebP images for free in your browser. Convert and resize images without uploading them to our servers.",
+    url: "/",
+    siteName: "Bulk Image Compressor",
+    locale: "en_US",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Free Bulk Image Compressor & WebP Converter — 100% Private",
+    description:
+      "Compress PNG, JPG, and WebP images for free in your browser. Convert and resize images without uploading them to our servers.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  verification: {
+    google: "",
+  },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Free Bulk Image Compressor & WebP Converter",
+  url: "https://bulkimage-compressor.vercel.app",
+  description:
+    "A free browser-based bulk image compressor and WebP converter. Compress, convert, and resize images without uploading them to a server.",
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "Web browser",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
   },
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         {children}
       </body>
