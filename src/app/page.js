@@ -52,11 +52,20 @@ const CompressorApp = () => {
   const [theme, setTheme] = useState("light");
   const dropZoneRef = useRef(null);
   const fileInputRef = useRef(null);
+  const previewUrlsRef = useRef(new Map());
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") || "light";
     setTheme(savedTheme);
     document.documentElement.classList.toggle("dark", savedTheme === "dark");
+  }, []);
+
+  useEffect(() => {
+    const previewUrls = previewUrlsRef.current;
+    return () => {
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.clear();
+    };
   }, []);
 
   const toggleTheme = () => {
@@ -82,6 +91,9 @@ const CompressorApp = () => {
       .slice(0, MAX_FILES - files.length);
 
     if (validFiles.length > 0) {
+      validFiles.forEach((file) => {
+        previewUrlsRef.current.set(file, URL.createObjectURL(file));
+      });
       setFiles((prev) => [...prev, ...validFiles]);
       setProcessedFiles([]);
     }
@@ -91,11 +103,19 @@ const CompressorApp = () => {
   }, [files.length]);
 
   const removeFile = (index) => {
+    const file = files[index];
+    const previewUrl = file && previewUrlsRef.current.get(file);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrlsRef.current.delete(file);
+    }
     setFiles((prev) => prev.filter((_, i) => i !== index));
     setProcessedFiles([]);
   };
 
   const clearAll = () => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current.clear();
     setFiles([]);
     setProcessedFiles([]);
   };
@@ -432,7 +452,13 @@ const CompressorApp = () => {
                     {files.slice(0, 20).map((file, index) => (
                       <div key={index} className="relative group bg-background rounded-lg border border-border p-2">
                         <div className="aspect-square rounded-md bg-muted/30 flex items-center justify-center overflow-hidden mb-2">
-                          <LucideImage className="w-6 h-6 text-muted" aria-hidden="true" />
+                          {/* Blob URL previews require a standard img element. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={previewUrlsRef.current.get(file)}
+                            alt={`Preview of ${file.name}`}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
                         <p className="text-xs font-medium truncate" title={file.name}>{file.name}</p>
                         <p className="text-xs text-muted">{formatBytes(file.size)}</p>
