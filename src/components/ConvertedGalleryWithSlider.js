@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import ImageCompareSlider from "./ImageCompareSlider";
 
@@ -72,6 +72,7 @@ export function ConvertedGalleryWithSlider({
   onDownload,
 }) {
   const [thumbnailUrls, setThumbnailUrls] = useState(new Map());
+  const sliderSectionRef = useRef(null);
 
   useEffect(() => {
     const urls = new Map(
@@ -87,6 +88,21 @@ export function ConvertedGalleryWithSlider({
 
   const activeItem = items.find((item) => item.id === selectedId) ?? items[0];
   if (!activeItem) return null;
+
+  const handleCardSelect = (id) => {
+    onSelect(id);
+
+    if (window.innerWidth < 640) {
+      window.requestAnimationFrame(() => {
+        sliderSectionRef.current?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+          block: "start",
+        });
+      });
+    }
+  };
 
   return (
     <section className="mb-12 sm:mb-16 animate-slide-in">
@@ -104,13 +120,16 @@ export function ConvertedGalleryWithSlider({
             item={item}
             thumbnailUrl={thumbnailUrls.get(item.id)}
             isSelected={item.id === selectedId}
-            onSelect={onSelect}
+            onSelect={handleCardSelect}
             onDownload={onDownload}
           />
         ))}
       </div>
 
-      <div className="mt-8 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div
+        ref={sliderSectionRef}
+        className="mt-8 scroll-mt-20 rounded-xl border border-border bg-card p-4 sm:scroll-mt-4 sm:p-5"
+      >
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold text-foreground">{activeItem.name}</h3>
