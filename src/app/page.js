@@ -22,6 +22,7 @@ import {
   Moon,
 } from "lucide-react";
 import JSZip from "jszip";
+import AdsterraBanner from "../components/AdsterraBanner";
 
 const MAX_FILES = 100;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
@@ -261,7 +262,7 @@ const CompressorApp = () => {
             <div className="flex items-center gap-4">
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-bg text-success text-sm font-medium border border-success/20">
                 <Shield className="w-3.5 h-3.5" />
-                100% Client-Side • Private
+                Client-Side Compression • No Image Uploads
               </span>
               <button
                 onClick={toggleTheme}
@@ -282,18 +283,18 @@ const CompressorApp = () => {
             Free Bulk Image Compressor &amp; WebP Converter
           </h1>
           <p className="text-lg sm:text-xl text-muted max-w-2xl mx-auto leading-relaxed">
-            Compress and convert images instantly in your browser. Zero server uploads, no limits, complete privacy.
+            Compress and convert images in your browser. Your images stay on your device; advertisements may be served by third parties.
           </p>
         </section>
 
         {/* Ad Slot #1 - Top Leaderboard */}
         <section className="mb-12 sm:mb-16">
           <p className="text-xs text-muted text-center mb-2 tracking-wide uppercase">Advertisement</p>
-          <div className="mx-auto border border-border rounded-lg overflow-hidden bg-card">
-            <div className="w-full aspect-[728/90] sm:aspect-[728/90] min-h-[90px] max-w-[728px] flex items-center justify-center bg-muted/30">
-              <span className="text-muted text-sm">728 × 90 Leaderboard</span>
-            </div>
-          </div>
+          <AdsterraBanner
+            adKey="80c9698715e5fefe9ff41009bb2f09b1"
+            width={728}
+            height={90}
+          />
         </section>
 
         {/* Main Workspace Card */}
@@ -560,11 +561,11 @@ const CompressorApp = () => {
         {processedFiles.length > 0 && (
           <section className="mb-12 sm:mb-16">
             <p className="text-xs text-muted text-center mb-2 tracking-wide uppercase">Advertisement</p>
-            <div className="mx-auto border border-border rounded-lg overflow-hidden bg-card max-w-[300px]">
-              <div className="aspect-[6/5] flex items-center justify-center bg-muted/30">
-                <span className="text-muted text-sm">300 × 250 Medium Rectangle</span>
-              </div>
-            </div>
+            <AdsterraBanner
+              adKey="4f5535217423216172b3ea1f3da2ee8c"
+              width={300}
+              height={250}
+            />
           </section>
         )}
 
@@ -575,8 +576,8 @@ const CompressorApp = () => {
             {[
               {
                 icon: Shield,
-                title: "100% Private",
-                description: "Images never leave your browser. No uploads, no server processing, no tracking.",
+                title: "Private Image Processing",
+                description: "Images are compressed in your browser and aren't uploaded to our servers. Ads are served by a third party that may process data under its own privacy policy.",
               },
               {
                 icon: Scale,
@@ -608,7 +609,7 @@ const CompressorApp = () => {
               {[
                 {
                   question: "How does client-side compression work?",
-                  answer: "All compression happens directly in your browser using the HTML5 Canvas API. Your images are never uploaded to any server — they stay on your device the entire time. This means complete privacy, no upload waits, and no file size limits.",
+                  answer: "Compression happens directly in your browser using the HTML5 Canvas API. Your images aren't uploaded to our servers. Advertisements are provided by a third party and may have separate data practices.",
                 },
                 {
                   question: "Why should I convert to WebP?",
@@ -628,7 +629,7 @@ const CompressorApp = () => {
                 },
                 {
                   question: "Does this work offline?",
-                  answer: "Yes! Once loaded, the entire application runs in your browser with no network requests required. You can even save this page as an HTML file and use it completely offline.",
+                  answer: "Offline use isn't guaranteed. Image processing happens in your browser, but loading the page and advertisements may require an internet connection.",
                 },
               ].map((faq, index) => (
                 <details key={index} className="group">
