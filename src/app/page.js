@@ -1,12 +1,9 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import {
   Image as LucideImage,
-  Upload,
-  Download,
   X,
-  CheckCircle,
   Shield,
   Zap,
   Loader2,
@@ -15,7 +12,6 @@ import {
   FileText,
   Scale,
   Trash2,
-  Archive,
   ExternalLink,
   Menu,
   Sun,
@@ -23,10 +19,19 @@ import {
 } from "lucide-react";
 import JSZip from "jszip";
 import AdsterraBanner from "../components/AdsterraBanner";
+import { ConvertedGalleryWithSlider } from "../components/ConvertedGalleryWithSlider";
+import ImageCompareSlider from "../components/ImageCompareSlider";
+import SavingsSummaryBanner from "../components/SavingsSummaryBanner";
+import SpotlightDropzone from "../components/SpotlightDropzone";
 
 const MAX_FILES = 100;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const FILES_PER_BATCH = 3;
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const HEIC_TYPES = ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"];
+
+const isHeicFile = (file) =>
+  HEIC_TYPES.includes(file.type.toLowerCase()) || /\.(heic|heif)$/i.test(file.name);
 
 const formatBytes = (bytes) => {
   if (bytes === 0) return "0 B";
@@ -36,23 +41,23 @@ const formatBytes = (bytes) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 };
 
-const formatPercent = (original, compressed) => {
-  if (original === 0) return "0%";
-  const savings = Math.round(((original - compressed) / original) * 100);
-  return `${Math.max(0, savings)}%`;
-};
-
 const CompressorApp = () => {
   const [files, setFiles] = useState([]);
   const [quality, setQuality] = useState(80);
   const [outputFormat, setOutputFormat] = useState("webp");
   const [maxWidth, setMaxWidth] = useState("original");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processedCount, setProcessedCount] = useState(0);
   const [processedFiles, setProcessedFiles] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
   const [theme, setTheme] = useState("light");
-  const dropZoneRef = useRef(null);
-  const fileInputRef = useRef(null);
+  const [previewUrls, setPreviewUrls] = useState(new Map());
+  const [unpreviewableFiles, setUnpreviewableFiles] = useState(new Set());
   const previewUrlsRef = useRef(new Map());
+  const heicBlobsRef = useRef(new Map());
+  const heicPreviewRequestsRef = useRef(new Set());
+  const heicPreviewReadyRef = useRef(new Set());
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme") || "light";
@@ -62,11 +67,80 @@ const CompressorApp = () => {
 
   useEffect(() => {
     const previewUrls = previewUrlsRef.current;
+    const heicBlobs = heicBlobsRef.current;
+    const heicPreviewRequests = heicPreviewRequestsRef.current;
+    const heicPreviewReady = heicPreviewReadyRef.current;
     return () => {
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
       previewUrls.clear();
+      heicBlobs.clear();
+      heicPreviewRequests.clear();
+      heicPreviewReady.clear();
     };
   }, []);
+
+  const getHeicBlob = (file) => {
+    let conversion = heicBlobsRef.current.get(file);
+    if (!conversion) {
+      conversion = import("heic2any")
+        .then(({ default: convert }) =>
+          convert({ blob: file, toType: "image/jpeg", quality: 0.92 })
+        )
+        .then((result) => {
+          const blob = Array.isArray(result) ? result[0] : result;
+          if (!(blob instanceof Blob)) {
+            throw new Error("HEIC/HEIF conversion did not return an image.");
+          }
+          return blob;
+        });
+      heicBlobsRef.current.set(file, conversion);
+      conversion.catch(() => {
+        if (heicBlobsRef.current.get(file) === conversion) {
+          heicBlobsRef.current.delete(file);
+        }
+      });
+    }
+    return conversion;
+  };
+
+  const replacePreviewWithBlob = (file, blob) => {
+    if (!previewUrlsRef.current.has(file)) return;
+
+    const previewUrl = URL.createObjectURL(blob);
+    const previousUrl = previewUrlsRef.current.get(file);
+    previewUrlsRef.current.set(file, previewUrl);
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+
+    heicPreviewReadyRef.current.add(file);
+    setPreviewUrls((previous) => new Map(previous).set(file, previewUrl));
+    setUnpreviewableFiles((previous) => {
+      const next = new Set(previous);
+      next.delete(file);
+      return next;
+    });
+  };
+
+  const handlePreviewError = (file) => {
+    if (
+      !isHeicFile(file) ||
+      heicPreviewReadyRef.current.has(file) ||
+      heicPreviewRequestsRef.current.has(file) ||
+      unpreviewableFiles.has(file)
+    ) {
+      return;
+    }
+
+    heicPreviewRequestsRef.current.add(file);
+    getHeicBlob(file)
+      .then((blob) => replacePreviewWithBlob(file, blob))
+      .catch((error) => {
+        if (previewUrlsRef.current.has(file)) {
+          console.error(`Failed to preview HEIC/HEIF image "${file.name}".`, error);
+          setUnpreviewableFiles((previous) => new Set(previous).add(file));
+        }
+      })
+      .finally(() => heicPreviewRequestsRef.current.delete(file));
+  };
 
   const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light";
@@ -78,8 +152,8 @@ const CompressorApp = () => {
   const handleFiles = useCallback((newFiles) => {
     const validFiles = Array.from(newFiles)
       .filter((file) => {
-        if (!ALLOWED_TYPES.includes(file.type)) {
-          alert(`${file.name}: Unsupported format. Only PNG, JPG, WebP allowed.`);
+        if (!ALLOWED_TYPES.includes(file.type.toLowerCase()) && !isHeicFile(file)) {
+          alert(`${file.name}: Unsupported format. Only PNG, JPG, WebP, HEIC, and HEIF are allowed.`);
           return false;
         }
         if (file.size > MAX_FILE_SIZE) {
@@ -91,11 +165,17 @@ const CompressorApp = () => {
       .slice(0, MAX_FILES - files.length);
 
     if (validFiles.length > 0) {
+      const nextPreviewUrls = new Map();
       validFiles.forEach((file) => {
-        previewUrlsRef.current.set(file, URL.createObjectURL(file));
+        const previewUrl = URL.createObjectURL(file);
+        previewUrlsRef.current.set(file, previewUrl);
+        nextPreviewUrls.set(file, previewUrl);
       });
+      setPreviewUrls((previous) => new Map([...previous, ...nextPreviewUrls]));
       setFiles((prev) => [...prev, ...validFiles]);
       setProcessedFiles([]);
+      setSelectedId(null);
+      setProcessedCount(0);
     }
     if (newFiles instanceof FileList && newFiles.length > MAX_FILES - files.length) {
       alert(`Only the first ${MAX_FILES} files can be selected.`);
@@ -109,25 +189,52 @@ const CompressorApp = () => {
       URL.revokeObjectURL(previewUrl);
       previewUrlsRef.current.delete(file);
     }
+    if (file) {
+      heicBlobsRef.current.delete(file);
+      heicPreviewReadyRef.current.delete(file);
+      setPreviewUrls((previous) => {
+        const next = new Map(previous);
+        next.delete(file);
+        return next;
+      });
+      setUnpreviewableFiles((previous) => {
+        const next = new Set(previous);
+        next.delete(file);
+        return next;
+      });
+    }
     setFiles((prev) => prev.filter((_, i) => i !== index));
     setProcessedFiles([]);
+    setSelectedId(null);
+    setProcessedCount(0);
   };
 
   const clearAll = () => {
     previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     previewUrlsRef.current.clear();
+    heicBlobsRef.current.clear();
+    heicPreviewReadyRef.current.clear();
+    setPreviewUrls(new Map());
+    setUnpreviewableFiles(new Set());
     setFiles([]);
     setProcessedFiles([]);
+    setSelectedId(null);
+    setProcessedCount(0);
   };
 
-  const compressImage = (file, options) => {
+  const compressImage = async (file, options) => {
+    const sourceBlob = isHeicFile(file) ? await getHeicBlob(file) : file;
+    if (isHeicFile(file)) replacePreviewWithBlob(file, sourceBlob);
+
     return new Promise((resolve) => {
       const img = new Image();
-      const objectUrl = URL.createObjectURL(file);
+      const objectUrl = URL.createObjectURL(sourceBlob);
 
       img.onload = () => {
         URL.revokeObjectURL(objectUrl);
 
+        const originalWidth = img.width;
+        const originalHeight = img.height;
         let { width, height } = img;
         const maxW = options.maxWidth === "original" ? null : parseInt(options.maxWidth);
 
@@ -164,6 +271,9 @@ const CompressorApp = () => {
               compressedBlob: blob,
               compressedSize: blob.size,
               format: options.format,
+              originalWidth,
+              originalHeight,
+              wasDownscaled: width < originalWidth || height < originalHeight,
               width,
               height,
               name: file.name.replace(/\.[^/.]+$/, "") + `.${options.format === "jpg" ? "jpg" : options.format}`,
@@ -184,10 +294,12 @@ const CompressorApp = () => {
   };
 
   const processFiles = async () => {
-    if (files.length === 0) return;
+    if (files.length === 0 || isProcessing) return;
 
     setIsProcessing(true);
     setProcessedFiles([]);
+    setSelectedId(null);
+    setProcessedCount(0);
     const options = {
       quality,
       format: outputFormat,
@@ -195,17 +307,44 @@ const CompressorApp = () => {
     };
 
     const results = [];
-    for (let i = 0; i < files.length; i++) {
-      const result = await compressImage(files[i], options);
-      if (result) {
-        results.push(result);
-      }
-    }
+    let failedCount = 0;
 
-    setProcessedFiles(results);
-    setIsProcessing(false);
-    if (results.length === 0) {
-      alert("The selected images could not be processed. Please try a different format.");
+    try {
+      for (let start = 0; start < files.length; start += FILES_PER_BATCH) {
+        const batch = files.slice(start, start + FILES_PER_BATCH);
+        const batchResults = await Promise.allSettled(
+          batch.map((file) => compressImage(file, options))
+        );
+
+        batchResults.forEach((result, index) => {
+          if (result.status === "fulfilled" && result.value) {
+            results.push(result.value);
+          } else {
+            failedCount += 1;
+            if (result.status === "rejected") {
+              console.error(`Failed to compress ${batch[index].name}.`, result.reason);
+            }
+          }
+        });
+
+        setProcessedCount(Math.min(start + batch.length, files.length));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      const batchId = Date.now().toString(36);
+      const convertedFiles = results.map((file, index) => ({
+        ...file,
+        id: `${batchId}-${index}`,
+      }));
+      setProcessedFiles(convertedFiles);
+      setSelectedId(convertedFiles[0]?.id ?? null);
+      if (convertedFiles.length === 0) {
+        alert("The selected images could not be processed. Please try a different format.");
+      } else if (failedCount > 0) {
+        alert(`${failedCount} image${failedCount === 1 ? "" : "s"} could not be processed.`);
+      }
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -219,53 +358,48 @@ const CompressorApp = () => {
   };
 
   const downloadAllAsZip = async () => {
-    if (processedFiles.length === 0) return;
+    if (processedFiles.length === 0 || isDownloadingZip) return;
 
-    const zip = new JSZip();
-    processedFiles.forEach((file) => {
-      zip.file(file.name, file.compressedBlob);
-    });
+    setIsDownloadingZip(true);
+    try {
+      const zip = new JSZip();
+      processedFiles.forEach((file) => {
+        zip.file(file.name, file.compressedBlob);
+      });
 
-    const blob = await zip.generateAsync({ type: "blob" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `compressed-images-${Date.now()}.zip`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZoneRef.current?.classList.add("drop-zone-active");
-  };
-
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZoneRef.current?.classList.remove("drop-zone-active");
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZoneRef.current?.classList.remove("drop-zone-active");
-    handleFiles(e.dataTransfer.files);
-  };
-
-  const openFileDialog = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileSelect = (e) => {
-    handleFiles(e.target.files);
-    e.target.value = "";
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `compressed-images-${Date.now()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } finally {
+      setIsDownloadingZip(false);
+    }
   };
 
   const totalOriginalSize = processedFiles.reduce((sum, f) => sum + f.originalSize, 0);
   const totalCompressedSize = processedFiles.reduce((sum, f) => sum + f.compressedSize, 0);
-  const totalSavings = formatPercent(totalOriginalSize, totalCompressedSize);
+  const convertedItems = useMemo(
+    () =>
+      processedFiles.map((file) => ({
+        ...file,
+        originalSrc: previewUrls.get(file.originalFile),
+        originalSizeLabel: formatBytes(file.originalSize),
+        compressedSizeLabel: formatBytes(file.compressedSize),
+        savingsPercent:
+          file.originalSize > 0
+            ? Math.max(
+                0,
+                Math.round(
+                  ((file.originalSize - file.compressedSize) / file.originalSize) * 100
+                )
+              )
+            : 0,
+      })),
+    [processedFiles, previewUrls]
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground antialiased" style={{ fontFamily: "var(--font-sans)" }}>
@@ -311,16 +445,6 @@ const CompressorApp = () => {
           </p>
         </section>
 
-        {/* Ad Slot #1 - Top Leaderboard */}
-        <section className="mb-12 sm:mb-16">
-          <AdsterraBanner
-            adKey="80c9698715e5fefe9ff41009bb2f09b1"
-            width={728}
-            height={90}
-            scriptDomain="bauval.org/22"
-          />
-        </section>
-
         {/* Main Workspace Card */}
         <section className="mb-12 sm:mb-16">
           <div className="bg-card rounded-[16px] border border-border overflow-hidden shadow-sm">
@@ -338,9 +462,12 @@ const CompressorApp = () => {
                   min="10"
                   max="100"
                   value={quality}
+                  disabled={isProcessing}
                   onChange={(e) => {
                     setQuality(Number(e.target.value));
                     setProcessedFiles([]);
+                    setSelectedId(null);
+                    setProcessedCount(0);
                   }}
                   className="w-full"
                   aria-label="Compression quality"
@@ -354,9 +481,12 @@ const CompressorApp = () => {
                 <select
                   id="format"
                   value={outputFormat}
+                  disabled={isProcessing}
                   onChange={(e) => {
                     setOutputFormat(e.target.value);
                     setProcessedFiles([]);
+                    setSelectedId(null);
+                    setProcessedCount(0);
                   }}
                   className="w-full px-4 py-3 bg-background border border-border rounded-[12px] text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
                   aria-label="Output format"
@@ -373,9 +503,12 @@ const CompressorApp = () => {
                 <select
                   id="maxWidth"
                   value={maxWidth}
+                  disabled={isProcessing}
                   onChange={(e) => {
                     setMaxWidth(e.target.value);
                     setProcessedFiles([]);
+                    setSelectedId(null);
+                    setProcessedCount(0);
                   }}
                   className="w-full px-4 py-3 bg-background border border-border rounded-[12px] text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
                   aria-label="Maximum width"
@@ -390,48 +523,13 @@ const CompressorApp = () => {
 
             {/* Drag-and-Drop Zone */}
             <div className="p-8 sm:p-12">
-              <div
-                ref={dropZoneRef}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={openFileDialog}
-                className="relative border-2 border-dashed border-border rounded-[16px] p-12 sm:p-16 text-center transition-all duration-200 hover:border-primary/50 hover:bg-primary/5 cursor-pointer"
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openFileDialog();
-                  }
-                }}
-                aria-label="Drop zone for images"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleFileSelect}
-                  className="hidden"
-                  aria-hidden="true"
-                />
-                <div className="relative z-10">
-                  <div className="mx-auto w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                    <Upload className="w-8 h-8 sm:w-10 sm:h-10 text-primary" aria-hidden="true" />
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
-                    Drop images here or click to browse
-                  </h2>
-                  <p className="text-muted mb-6">Supports PNG, JPG, WebP • Up to 50MB each • {MAX_FILES} files max</p>
-                  {files.length === 0 && (
-                    <div className="flex items-center justify-center gap-4 text-sm text-muted">
-                      <kbd className="px-2 py-1 bg-muted/50 rounded border border-border font-mono">Ctrl/Cmd</kbd>
-                      <span>+ Click for multiple</span>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <SpotlightDropzone
+                onFiles={handleFiles}
+                fileCount={files.length}
+                maxFiles={MAX_FILES}
+                maxFileSize={MAX_FILE_SIZE}
+                disabled={isProcessing}
+              />
 
               {/* Selected Files Preview */}
               {files.length > 0 && (
@@ -442,6 +540,7 @@ const CompressorApp = () => {
                     </h3>
                     <button
                       onClick={clearAll}
+                      disabled={isProcessing}
                       className="text-sm text-muted hover:text-foreground transition-colors flex items-center gap-1.5"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -453,12 +552,20 @@ const CompressorApp = () => {
                       <div key={index} className="relative group bg-background rounded-lg border border-border p-2">
                         <div className="aspect-square rounded-md bg-muted/30 flex items-center justify-center overflow-hidden mb-2">
                           {/* Blob URL previews require a standard img element. */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={previewUrlsRef.current.get(file)}
-                            alt={`Preview of ${file.name}`}
-                            className="h-full w-full object-cover"
-                          />
+                          {unpreviewableFiles.has(file) ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted">
+                              <LucideImage className="h-7 w-7" aria-hidden="true" />
+                              <span className="text-[10px]">Preview unavailable</span>
+                            </div>
+                          ) : (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={previewUrls.get(file)}
+                              alt={`Preview of ${file.name}`}
+                              className="h-full w-full object-cover"
+                              onError={() => handlePreviewError(file)}
+                            />
+                          )}
                         </div>
                         <p className="text-xs font-medium truncate" title={file.name}>{file.name}</p>
                         <p className="text-xs text-muted">{formatBytes(file.size)}</p>
@@ -467,6 +574,7 @@ const CompressorApp = () => {
                             e.stopPropagation();
                             removeFile(index);
                           }}
+                          disabled={isProcessing}
                           className="absolute top-1 right-1 p-1 rounded text-muted hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
                           aria-label="Remove file"
                         >
@@ -501,7 +609,7 @@ const CompressorApp = () => {
                 <div className="mt-8 text-center">
                   <div className="inline-flex items-center gap-3 px-8 py-4 bg-primary/10 text-primary font-semibold text-base rounded-[12px]">
                     <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                    Processing images...
+                    Processing images... {processedCount}/{files.length}
                   </div>
                 </div>
               )}
@@ -509,85 +617,38 @@ const CompressorApp = () => {
           </div>
         </section>
 
-        {/* Results & Output List */}
         {processedFiles.length > 0 && (
-          <section className="mb-12 sm:mb-16 animate-slide-in">
-            <div className="bg-card rounded-[16px] border border-border overflow-hidden shadow-sm">
-              {/* Action Header */}
-              <div className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <CheckCircle className="w-5 h-5 text-success" aria-hidden="true" />
-                  <span className="font-medium text-foreground">
-                    {processedFiles.length} image{processedFiles.length !== 1 ? "s" : ""} processed
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-success-bg text-success text-sm font-semibold tabular-nums border border-success/20">
-                    -{totalSavings} total
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={clearAll}
-                    className="px-4 py-2.5 text-sm font-medium text-muted hover:text-foreground hover:bg-muted/50 rounded-[12px] transition-colors flex items-center gap-2"
-                  >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    Clear All
-                  </button>
-                  <button
-                    onClick={downloadAllAsZip}
-                    disabled={isProcessing}
-                    className="px-6 py-2.5 text-sm font-semibold text-white bg-primary rounded-[12px] hover:bg-primary-hover transition-colors flex items-center gap-2 disabled:opacity-50"
-                  >
-                    <Archive className="w-4 h-4" aria-hidden="true" />
-                    Download All (.ZIP)
-                  </button>
-                </div>
-              </div>
-
-              {/* File Rows */}
-              <div className="divide-y divide-border max-h-[500px] overflow-y-auto">
-                {processedFiles.map((file, index) => (
-                  <div
-                    key={index}
-                    className="p-4 sm:p-6 hover:bg-muted/30 transition-colors animate-slide-in"
-                    style={{ animationDelay: `${index * 50}ms` }}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                      {/* Thumbnail */}
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-muted/30 flex items-center justify-center overflow-hidden flex-shrink-0">
-                        <LucideImage className="w-8 h-8 text-muted" aria-hidden="true" />
-                      </div>
-
-                      {/* File Info */}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground truncate" title={file.name}>{file.name}</p>
-                        <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm">
-                          <span className="text-muted">
-                            {formatBytes(file.originalSize)} → <span className="font-medium text-foreground">{formatBytes(file.compressedSize)}</span>
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-success-bg text-success text-xs font-semibold tabular-nums border border-success/20">
-                            -{formatPercent(file.originalSize, file.compressedSize)}
-                          </span>
-                          <span className="text-muted">{file.width}×{file.height} • {file.format.toUpperCase()}</span>
-                        </div>
-                      </div>
-
-                      {/* Download Button */}
-                      <button
-                        onClick={() => downloadFile(file)}
-                        className="px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10 rounded-[12px] transition-colors flex items-center gap-2 whitespace-nowrap"
-                      >
-                        <Download className="w-4 h-4" aria-hidden="true" />
-                        Download
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
+          <SavingsSummaryBanner
+            originalBytes={totalOriginalSize}
+            compressedBytes={totalCompressedSize}
+            itemCount={processedFiles.length}
+            onDownloadZip={downloadAllAsZip}
+            isDownloading={isDownloadingZip}
+          />
         )}
 
-        {/* Ad Slot #2 - Post-Action Banner */}
+        {files.length === 0 ? (
+          <ImageCompareSlider />
+        ) : (
+          processedFiles.length > 0 && (
+            <ConvertedGalleryWithSlider
+              items={convertedItems}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onDownload={downloadFile}
+            />
+          )
+        )}
+
+        {/* Ad containers are separated from the upload and summary interactions. */}
+        <section className="mb-12 sm:mb-16">
+          <AdsterraBanner
+            adKey="80c9698715e5fefe9ff41009bb2f09b1"
+            width={728}
+            height={90}
+            scriptDomain="bauval.org/22"
+          />
+        </section>
         {processedFiles.length > 0 && (
           <section className="mb-12 sm:mb-16">
             <AdsterraBanner
