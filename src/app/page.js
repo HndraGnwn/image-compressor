@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import Image from "next/image";
 import {
   Image as LucideImage,
   X,
@@ -417,12 +418,13 @@ const CompressorApp = () => {
       <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-white">
-                <LucideImage className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <span className="text-xl font-semibold tracking-tight">Compressor</span>
-            </div>
+            <Image
+              src={theme === "dark" ? "/ondark_logo.svg" : "/onlight_logo.svg"}
+              alt="Image Compressor"
+              width={160}
+              height={40}
+              priority
+            />
             <div className="flex items-center gap-4">
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-bg text-success text-sm font-medium border border-success/20">
                 <Shield className="w-3.5 h-3.5" aria-hidden="true" />
