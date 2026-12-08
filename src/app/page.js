@@ -338,6 +338,16 @@ const CompressorApp = () => {
       }));
       setProcessedFiles(convertedFiles);
       setSelectedId(convertedFiles[0]?.id ?? null);
+      if (convertedFiles.length > 0) {
+        const savedBytes = convertedFiles.reduce(
+          (total, file) => total + file.originalSize - file.compressedSize,
+          0
+        );
+        window.gtag?.("event", "compress_images", {
+          file_count: files.length,
+          total_saved_kb: Math.round(savedBytes / 1024),
+        });
+      }
       if (convertedFiles.length === 0) {
         alert("The selected images could not be processed. Please try a different format.");
       } else if (failedCount > 0) {
