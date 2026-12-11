@@ -24,6 +24,7 @@ import { ConvertedGalleryWithSlider } from "../components/ConvertedGalleryWithSl
 import ImageCompareSlider from "../components/ImageCompareSlider";
 import SavingsSummaryBanner from "../components/SavingsSummaryBanner";
 import SpotlightDropzone from "../components/SpotlightDropzone";
+import { faqItems } from "./faq-data";
 
 const MAX_FILES = 100;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
@@ -709,32 +710,7 @@ const CompressorApp = () => {
               <h2 className="text-2xl font-bold text-foreground">Frequently Asked Questions</h2>
             </div>
             <div className="divide-y divide-border">
-              {[
-                {
-                  question: "How does client-side compression work?",
-                  answer: "Compression happens directly in your browser using the HTML5 Canvas API. Your images aren't uploaded to our servers. Advertisements are provided by a third party and may have separate data practices.",
-                },
-                {
-                  question: "Why should I convert to WebP?",
-                  answer: "WebP is a modern image format that provides superior compression compared to JPEG and PNG. It typically reduces file sizes by 25-35% compared to JPEG at equivalent quality, and supports transparency like PNG. All modern browsers fully support WebP.",
-                },
-                {
-                  question: "Is there a limit on how many images I can compress?",
-                  answer: "No practical limits. You can process hundreds of images in a single batch. The only constraints are your browser's available memory and the 50MB per-file limit for the initial upload to the browser.",
-                },
-                {
-                  question: "What quality setting should I use?",
-                  answer: "80% (the default) is a great balance for most photos. For web use, 70-80% is usually indistinguishable from original. For archival or print, use 90%+. Lower values (50-60%) work well for thumbnails and background images.",
-                },
-                {
-                  question: "Can I resize images during compression?",
-                  answer: "Yes! Use the Max Width selector to automatically downscale large images. This is perfect for preparing images for web use — 1920px for full-width hero images, 1280px for content images, 800px for thumbnails.",
-                },
-                {
-                  question: "Does this work offline?",
-                  answer: "Offline use isn't guaranteed. Image processing happens in your browser, but loading the page and advertisements may require an internet connection.",
-                },
-              ].map((faq, index) => (
+              {faqItems.map((faq, index) => (
                 <details key={index} className="group">
                   <summary className="flex items-center justify-between p-6 cursor-pointer list-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-2 focus:ring-offset-card">
                     <h3 className="font-medium text-foreground pr-8">{faq.question}</h3>
