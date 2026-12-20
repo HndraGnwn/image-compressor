@@ -127,6 +127,12 @@ export default function RootLayout({ children }) {
           src="https://www.googletagmanager.com/gtm.js?id=GTM-PM8SW7KB"
           strategy="afterInteractive"
         />
+        <Script
+          id="google-adsense"
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8934641030721987"
+          strategy="afterInteractive"
+          crossOrigin="anonymous"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
