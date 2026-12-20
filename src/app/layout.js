@@ -66,6 +66,9 @@ export const metadata = {
   verification: {
     google: "5t1DteRNAqRH2_pB_moW_AGBSidO_ruwvD_B-xpisdI",
   },
+  other: {
+    "google-adsense-account": "ca-pub-8934641030721987",
+  },
 };
 
 const structuredData = [
