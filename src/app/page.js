@@ -229,7 +229,7 @@ const CompressorApp = () => {
     if (isHeicFile(file)) replacePreviewWithBlob(file, sourceBlob);
 
     return new Promise((resolve) => {
-      const img = new Image();
+      const img = document.createElement("img");
       const objectUrl = URL.createObjectURL(sourceBlob);
 
       img.onload = () => {
